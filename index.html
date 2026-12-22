@@ -8,8 +8,8 @@ header,nav{display:flex;align-items:center;justify-content:space-between;gap:10p
 header{padding-bottom:18px;border-bottom:1px solid #37474c}b{font-size:21px}small,a,label,footer{color:#adc3c5}
 h1{font:normal clamp(32px,5vw,56px) Georgia;margin:28px 0 16px}
 main{display:grid;grid-template-columns:1.15fr 1fr;gap:4%;margin-bottom:30px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:10px;overflow:hidden;margin-bottom:12px}
-i{display:grid;place-items:center;background:#efe6cf;color:#172125;font:normal min(5vw,54px)/1 serif}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;border-radius:10px;overflow:hidden;margin-bottom:12px}
+i{display:grid;place-items:center;min-width:0;min-height:0;background:#efe6cf;color:#172125;font:normal min(4vw,48px)/1 'DejaVu Sans','Segoe UI Symbol',serif}
 i.dark{background:#72978d}i.white{color:white;text-shadow:0 1px 2px black;-webkit-text-stroke:1px #192322}
 section{min-width:0}aside{background:#1b2b31;border-radius:16px;padding:22px}
 button,select,textarea{font:inherit;border:1px solid #456067;padding:9px 13px;border-radius:8px;color:inherit;background:#253b42;max-width:100%}
@@ -18,14 +18,21 @@ button,select{cursor:pointer}button:hover{border-color:#b9eda4}button:disabled{o
 h2{font-size:20px;margin-top:0}p{overflow-wrap:anywhere}#status,#line{color:#c1ef9d}
 #moves{max-height:300px;overflow:auto}#moves button{width:100%;margin:2px 0;text-align:left;white-space:pre-wrap}
 #moves .active{border-color:#c1ef9d;background:#32524d}footer{font-size:13px;margin-top:22px}
-@media(max-width:720px){main{display:block}aside{margin-top:20px}i{font-size:10vw}}
+#commentary{margin:0 0 24px}#commentary h2{margin-bottom:4px}#commentary h3,#comment-move h3{font-size:17px;margin:18px 0 8px}#commentary p,#comment-move p{margin:6px 0}#commentary .comment-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}#comment-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:14px 0}#comment-stats>div{background:#101b20;border:1px solid #37474c;border-radius:10px;padding:12px}#comment-stats strong{display:block;color:#c1ef9d;font-size:23px}#comment-stats p{font-size:13px;color:#adc3c5}#comment-turns{display:grid;gap:6px}#comment-turns[hidden]{display:none}#comment-turns button{text-align:left}#comment-move{background:#101b20;border:1px solid #456067;border-radius:12px;padding:16px}#comment-move-title{color:#c1ef9d;margin-top:0!important}#comment-lesson{color:#adc3c5}#codex-report[hidden],#codex-move[hidden],#commentary[hidden],#comment-move[hidden]{display:none}
+#codex-report{margin:18px 0;padding:16px;background:#101b20;border:1px solid #456067;border-radius:12px}#codex-positions>div{border-top:1px solid #37474c;padding:12px 0}#codex-positions button{text-align:left}#codex-move-text{white-space:pre-wrap}.codex-nav{margin:12px 0;justify-content:flex-start}.codex-nav small{flex:1;min-width:180px}
+@media(max-width:720px){#commentary .comment-grid{grid-template-columns:1fr}}
+@media(max-width:720px){main{display:block}aside{margin-top:20px}i{font-size:9vw}}
 </style>
 <header><b>♞ Stockfish Coach</b><nav><small id="identity">Guest session</small><button id="create">Create profile</button><button id="login">Log in</button><button hidden id="logout">Log out</button></nav></header>
 <p id="privacy">Guest reviews disappear on reload. Create a profile to save encrypted reviews in this browser. Keep the downloaded login key private. Lost keys cannot be recovered.</p>
 <h1>Game review</h1>
 <main><section><div id="board" aria-label="Position before selected move"></div>
 <nav><button id="prev" disabled>← Previous</button><span id="position">Starting position</span><button id="next" disabled>Next →</button></nav>
-<p id="line"></p></section>
+<p id="line"></p><section id="comment-move" hidden aria-live="polite">
+<small>Selected move · before move on board above</small>
+<h3 id="comment-move-title"></h3><div id="comment-move-body"></div>
+<h3>What to learn</h3><p id="comment-lesson"></p><div id="codex-move" hidden><h3>Codex coaching</h3><p id="codex-move-text"></p></div>
+</section></section>
 <section><aside><h2>Review a completed game</h2>
 <nav><button id="pick">Open PGN or skill JSON</button><button id="demo">Try example</button></nav>
 <textarea autocomplete="off" spellcheck="false" id="pgn" aria-label="Game PGN" placeholder="Paste one completed game in PGN format…"></textarea>
@@ -34,7 +41,18 @@ h2{font-size:20px;margin-top:0}p{overflow-wrap:anywhere}#status,#line{color:#c1e
 <div hidden id="review"><select aria-label="Review history" id="history"></select><p id="summary"></p>
 <nav><button id="worst">Biggest swing</button><button id="export">Export JSON</button><button id="remove">Delete</button></nav>
 <p><small>Played · White evaluation after move · Loss</small></p><div id="moves"></div></div></aside></section></main>
-<footer>Local analysis only · Clearing site data removes saved reviews. Export a backup before switching browsers. 
+<aside id="commentary" hidden aria-labelledby="commentary-title">
+<h2 id="commentary-title">Game commentary</h2>
+<small>Local engine explanations are always available. Optional Codex coaching uses the repository skill. Engine depth affects judgments.</small>
+<nav class="codex-nav"><label>Coach <select id="codex-focus" disabled><option value="both">Both sides</option><option value="white">White</option><option value="black">Black</option></select></label><button id="codex-run" class="primary" disabled>Generate with Codex</button><small id="codex-state">Codex requires the private local companion.</small><a href="https://github.com/shepytk/stockfish-skill/tree/web-coach/web#private-codex-companion">Setup instructions</a></nav>
+<section hidden id="codex-report"><h3>AI game analysis</h3><p id="codex-overview"></p><h3>Critical positions explained</h3><div id="codex-positions"></div><h3>Personalized training</h3><div id="codex-training"></div></section>
+<div class="comment-grid">
+<section>
+<h3>Game overview</h3><div id="comment-overview"></div><div id="comment-stats"></div>
+<h3>Critical positions</h3><small>Select a turning point to replay it above.</small><div id="comment-turns"></div>
+</section><section><h3>Training takeaways</h3><div id="comment-training"></div></section>
+</div></aside>
+<footer>Reviews are stored in this browser · Optional Codex coaching sends game data to OpenAI. Clearing site data removes saved reviews. Export a backup before switching browsers. 
 <a href="Copying.txt">Stockfish GPLv3</a> · <a href="https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f">Engine source</a> · <a href="chess-license.txt">chess.js</a></footer>
 <input hidden type="file" id="file" accept=".pgn,.json"><input hidden type="file" id="key" accept=".key">
 <script type="module" src="./app.js"></script></html>
