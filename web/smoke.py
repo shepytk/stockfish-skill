@@ -12,7 +12,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
  try:p.wait_for_selector('#moves button')
  finally:print(p.locator('#status').inner_text())
  assert p.locator('#moves button').count()==7
+ assert p.locator('#commentary').is_visible()
+ assert 'White' in p.locator('#comment-overview').inner_text()
+ p.click('#moves button:nth-child(7)')
+ assert 'Checkmate' in p.locator('#comment-move-title').inner_text()
  p.click('#worst')
+ if p.locator('#comment-turns button').count():
+  p.click('#comment-turns button:first-child')
+  assert p.locator('#comment-move-title').inner_text().split(' · ')[0] in p.locator('#moves .active').inner_text()
  print(p.locator('#position').inner_text())
  with p.expect_download() as dl:p.click('#create')
  dl.value.save_as(tmp+'/test.key')
