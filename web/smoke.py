@@ -1,0 +1,43 @@
+import os, tempfile
+from playwright.sync_api import sync_playwright
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox'])
+ p=b.new_page()
+ p.on('pageerror',lambda e: print(e))
+ p.on('console',lambda m: print(m.text[:180]))
+ p.goto('http://localhost:8112')
+ p.set_default_timeout(20000)
+ p.click('#demo')
+ p.click('#run')
+ try:p.wait_for_selector('#moves button')
+ finally:print(p.locator('#status').inner_text())
+ assert p.locator('#moves button').count()==7
+ assert p.locator('#commentary').is_visible()
+ assert 'White' in p.locator('#comment-overview').inner_text()
+ p.click('#moves button:nth-child(7)')
+ assert 'Checkmate' in p.locator('#comment-move-title').inner_text()
+ p.click('#worst')
+ if p.locator('#comment-turns button').count():
+  p.click('#comment-turns button:first-child')
+  assert p.locator('#comment-move-title').inner_text().split(' · ')[0] in p.locator('#moves .active').inner_text()
+ print(p.locator('#position').inner_text())
+ with p.expect_download() as dl:p.click('#create')
+ dl.value.save_as(tmp+'/test.key')
+ assert 'Ada' not in p.evaluate("JSON.stringify(localStorage)")
+ p.click('#logout')
+ p.wait_for_selector('#login')
+ assert p.locator('#moves button').count()==0
+ p.set_input_files('#key',tmp+'/test.key')
+ p.wait_for_selector('#moves button')
+ print(p.locator('#summary').inner_text())
+ with p.expect_download() as report:p.click('#export')
+ report.value.save_as(tmp+'/game.json')
+ p.click('#logout')
+ p.wait_for_selector('#login')
+ p.set_input_files('#file',tmp+'/game.json')
+ p.wait_for_selector('#moves button')
+ assert p.locator('#moves button').count()==7
+ p.fill('#pgn','1. e4 *')
+ p.click('#run')
+ p.wait_for_function("document.querySelector('#status').textContent.includes('completed')")
+ print('OK')
